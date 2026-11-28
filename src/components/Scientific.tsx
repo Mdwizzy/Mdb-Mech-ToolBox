@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, History, Info, RotateCcw, Trash2 } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 
 interface ScientificProps {
   toast: (msg: string) => void;
+  userId?: string;
+  onRequireAuth?: () => void;
 }
 
 // Clean floating point output and avoid precision artifacts like 0.30000000000000004
@@ -248,7 +251,7 @@ function toggleLastNumberSign(s: string): string {
   }
 }
 
-export default function Scientific({ toast }: ScientificProps) {
+export default function Scientific({ toast, userId, onRequireAuth }: ScientificProps) {
   const [expr, setExpr] = useState('');
   const [answer, setAnswer] = useState('');
   const [lastFormula, setLastFormula] = useState('');
@@ -258,8 +261,22 @@ export default function Scientific({ toast }: ScientificProps) {
   const [memory, setMemory] = useState<number>(0);
   const [lastAnsNum, setLastAnsNum] = useState<number>(0);
   const [hist, setHist] = useState<string[]>(() =>
-    JSON.parse(localStorage.getItem('mech-calc-history') || '[]')
+    JSON.parse(sessionStorage.getItem('mech-calc-history') || '[]')
   );
+
+  useEffect(() => {
+    if (!userId || !supabase) {
+      setHist(JSON.parse(sessionStorage.getItem('mech-calc-history') || '[]'));
+      return;
+    }
+    let live = true;
+    supabase.from('saved_calculations').select('expression,result').eq('user_id', userId).eq('tool_name', 'Scientific Calculator').order('created_at', { ascending: false }).limit(20).then(({ data }) => {
+      if (!live || !data) return;
+      const rows = data.map((row) => `${row.expression} = ${row.result}`);
+      setHist(rows);
+    });
+    return () => { live = false; };
+  }, [userId]);
 
   const screenExprRef = useRef<HTMLDivElement>(null);
 
@@ -390,7 +407,11 @@ export default function Scientific({ toast }: ScientificProps) {
         const item = `${expr} = ${res}`;
         const next = [item, ...hist.filter((x) => x !== item)].slice(0, 20);
         setHist(next);
-        localStorage.setItem('mech-calc-history', JSON.stringify(next));
+        if (userId && supabase) {
+          void supabase.from('saved_calculations').insert({ user_id: userId, tool_name: 'Scientific Calculator', expression: expr, result: res });
+        } else {
+          sessionStorage.setItem('mech-calc-history', JSON.stringify(next));
+        }
       } else {
         setAnswer('Error');
       }
@@ -827,7 +848,8 @@ export default function Scientific({ toast }: ScientificProps) {
                   className="icon-subtle-btn"
                   onClick={() => {
                     setHist([]);
-                    localStorage.removeItem('mech-calc-history');
+                    sessionStorage.removeItem('mech-calc-history');
+                    if (userId && supabase) void supabase.from('saved_calculations').delete().eq('user_id', userId).eq('tool_name', 'Scientific Calculator');
                     toast('History cleared');
                   }}
                   title="Clear history"
@@ -838,7 +860,8 @@ export default function Scientific({ toast }: ScientificProps) {
               <History size={16} />
             </div>
           </div>
-          <p>Recent calculations in this session.</p>
+          <p>{userId ? 'Your saved calculation history.' : 'Recent calculations in this session.'}</p>
+          {!userId && <button className="auth-history-link" onClick={() => onRequireAuth?.()}>Sign in to sync history</button>}
 
           <div className="history-scroll-list">
             {hist.length ? (

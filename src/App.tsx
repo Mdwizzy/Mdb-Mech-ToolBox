@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import CalcCenter from './CalcCenter';
 import FastenerReference from './FastenerReference';
 import KnowledgeBase from './KnowledgeBase';
@@ -9,7 +10,8 @@ import FormulaLibrary from './components/FormulaLibrary';
 import Materials from './components/Materials';
 import AdminDashboard from './admin/AdminDashboard';
 import FeedbackForm from './components/FeedbackForm';
-import { recordUsage } from './lib/supabase';
+import { recordUsage, supabase } from './lib/supabase';
+import { AuthCallback, AuthGateModal, AuthPage, PolicyPage, ProfilePage, SignedInRoute, UserMenu, WorkspacePage } from './components/AuthPages';
 import MdbLogo from './components/MdbLogo';
 import { tools, categories, knowledgeTopicNames } from './data/tools';
 import { formulas } from './data/formulas';
@@ -37,19 +39,20 @@ import {
   X,
 } from 'lucide-react';
 
-function PublicApp() {
-  const [page, setPage] = useState('Dashboard');
+function PublicApp({ user }: { user: User | null }) {
+  const [page, setPage] = useState(() => new URLSearchParams(location.search).get('tool') || 'Dashboard');
   const [query, setQuery] = useState('');
   const [dark, setDark] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [favs, setFavs] = useState<string[]>(() =>
-    JSON.parse(localStorage.getItem('toolbox-favs') || '[]')
+    []
   );
   const [recent, setRecent] = useState<string[]>(() =>
-    JSON.parse(localStorage.getItem('toolbox-recent') || '[]')
+    JSON.parse(sessionStorage.getItem('toolbox-recent') || '[]')
   );
   const [notice, setNotice] = useState('');
+  const [authGate, setAuthGate] = useState(false);
 
   // Auto-dismiss notification toast
   useEffect(() => {
@@ -57,6 +60,22 @@ function PublicApp() {
     const t = setTimeout(() => setNotice(''), 3000);
     return () => clearTimeout(t);
   }, [notice]);
+
+  useEffect(() => {
+    if (!user || !supabase) {
+      setFavs([]);
+      setRecent(JSON.parse(sessionStorage.getItem('toolbox-recent') || '[]'));
+      return;
+    }
+    let live = true;
+    supabase.from('user_favorites').select('tool_name').eq('user_id', user.id).order('created_at', { ascending: false }).then(({ data }) => {
+      if (live && data) setFavs(data.map((row) => row.tool_name));
+    });
+    supabase.from('recent_tools').select('tool_name').eq('user_id', user.id).order('used_at', { ascending: false }).limit(4).then(({ data }) => {
+      if (live && data) setRecent(data.map((row) => row.tool_name));
+    });
+    return () => { live = false; };
+  }, [user]);
 
   // Handle drawer escape key
   useEffect(() => {
@@ -79,17 +98,23 @@ function PublicApp() {
     }
     setPage(name);
     setMobileNav(false);
+    if (name === 'Report an Issue' && !user) { setAuthGate(true); return; }
     const list = [name, ...recent.filter((x) => x !== name)].slice(0, 4);
     setRecent(list);
-    localStorage.setItem('toolbox-recent', JSON.stringify(list));
+    if (!user) sessionStorage.setItem('toolbox-recent', JSON.stringify(list));
     const kind = name.toLowerCase().includes('calculator') || name === 'Calculators' ? 'calculator' : name.includes('Converter') || name.includes('Conversions') ? 'conversion' : knowledgeTopicNames.includes(name) || name.includes('Knowledge') ? 'knowledge' : null;
     if (kind) void recordUsage(kind, name);
+    if (user && supabase) void supabase.from('recent_tools').upsert({ user_id: user.id, tool_name: name, used_at: new Date().toISOString() });
   };
 
   const toggleFav = (name: string) => {
+    if (!user) { setAuthGate(true); return; }
     const next = favs.includes(name) ? favs.filter((x) => x !== name) : [name, ...favs];
     setFavs(next);
-    localStorage.setItem('toolbox-favs', JSON.stringify(next));
+    if (supabase) {
+      if (favs.includes(name)) void supabase.from('user_favorites').delete().eq('user_id', user.id).eq('tool_name', name);
+      else void supabase.from('user_favorites').upsert({ user_id: user.id, tool_name: name });
+    }
   };
 
   const filtered = useMemo(
@@ -283,7 +308,7 @@ function PublicApp() {
             <button className="icon-btn" title="Help">
               <CircleHelp size={18} />
             </button>
-            <div className="avatar top-avatar">ME</div>
+            <UserMenu user={user} onOpenAuth={() => setAuthGate(true)} />
           </div>
         </header>
 
@@ -304,7 +329,7 @@ function PublicApp() {
         ) : page === 'Unit Converter' || page === 'Volume Converter' || page === 'Unit Conversions' ? (
           <Converter toast={setNotice} preset={page === 'Volume Converter' ? 'Volume' : undefined} />
         ) : page === 'Scientific Calculator' ? (
-          <Scientific toast={setNotice} />
+          <Scientific toast={setNotice} userId={user?.id} onRequireAuth={() => setAuthGate(true)} />
         ) : page === 'Fasteners & Spanner' || page === 'Bolt & Spanner Reference' || page === 'Fasteners & Workshop' ? (
           <FastenerReference />
         ) : page === 'Formula Library' || page === 'Engineering Formula Library' || page.toLowerCase().endsWith('formula') ? (
@@ -342,11 +367,32 @@ function PublicApp() {
           {notice}
         </div>
       )}
+      {authGate && <AuthGateModal returnTo={page === 'Dashboard' ? '/' : `/?tool=${encodeURIComponent(page)}`} onClose={() => { setAuthGate(false); if (!user && page === 'Report an Issue') setPage('Dashboard'); }} onAuth={(mode) => location.assign(`/${mode}?next=${encodeURIComponent(page === 'Dashboard' ? '/' : `/?tool=${page}`)}`)} />}
     </div>
   );
 }
 
 export default function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  return path === '/admin' ? <AdminDashboard /> : <PublicApp />;
+  const [user, setUser] = useState<User | null>(null);
+  const [checking, setChecking] = useState(Boolean(supabase));
+  useEffect(() => {
+    if (!supabase) { setChecking(false); return; }
+    supabase.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setChecking(false); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
+    return () => subscription.unsubscribe();
+  }, []);
+  if (path === '/admin') return <AdminDashboard />;
+  if (path === '/login') return <AuthPage mode="login" />;
+  if (path === '/register' || path === '/signup') return <AuthPage mode="register" />;
+  if (path === '/forgot-password') return <AuthPage mode="forgot" />;
+  if (path === '/reset-password') return <AuthPage mode="reset" />;
+  if (path === '/auth/callback') return <AuthCallback />;
+  if (path === '/terms') return <PolicyPage type="terms" />;
+  if (path === '/privacy') return <PolicyPage type="privacy" />;
+  if (path === '/profile' || path === '/workspace') {
+    if (checking) return <div className="auth-callback"><div className="auth-callback-card">Checking your account…</div></div>;
+    return <SignedInRoute user={user}>{path === '/profile' ? <ProfilePage user={user} /> : <WorkspacePage user={user} />}</SignedInRoute>;
+  }
+  return <PublicApp user={user} />;
 }
