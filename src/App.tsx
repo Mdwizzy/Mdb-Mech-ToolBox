@@ -12,6 +12,7 @@ import AdminDashboard from './admin/AdminDashboard';
 import FeedbackForm from './components/FeedbackForm';
 import { recordUsage, supabase } from './lib/supabase';
 import { AuthCallback, AuthGateModal, AuthPage, PolicyPage, ProfilePage, SignedInRoute, UserMenu, WorkspacePage } from './components/AuthPages';
+import CommunityWorkspace from './components/CommunityWorkspace';
 import MdbLogo from './components/MdbLogo';
 import { tools, categories, knowledgeTopicNames } from './data/tools';
 import { formulas } from './data/formulas';
@@ -403,7 +404,7 @@ export default function App() {
   if (path === '/privacy') return <PolicyPage type="privacy" />;
   if (path === '/profile' || path === '/workspace') {
     if (checking) return <div className="auth-callback"><div className="auth-callback-card">Checking your account…</div></div>;
-    return <SignedInRoute user={user}>{path === '/profile' ? <ProfilePage user={user} /> : <WorkspacePage user={user} />}</SignedInRoute>;
+    return <SignedInRoute user={user}>{path === '/profile' ? <ProfilePage user={user} /> : <><WorkspacePage user={user} /><div className="content workspace-community-wrap"><CommunityWorkspace user={user} /></div></>}</SignedInRoute>;
   }
   return <PublicApp user={user} isAdmin={isAdmin} />;
 }

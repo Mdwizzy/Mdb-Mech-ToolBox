@@ -21,6 +21,9 @@ supabase functions deploy record-usage
 Apply both migrations in order. The second migration adds user-owned calculation
 history, favorites, recent tools, profile avatars, and an authenticated-only
 feedback policy. Public calculators and references remain available to guests.
+Apply `202611280001_community_submissions.sql` after those two to enable user
+formula/article submissions, private issue/feedback reports, review statuses,
+and in-app notifications.
 
 Supabase Edge Functions use the platform's server-side `SUPABASE_SERVICE_ROLE_KEY` secret. Do not copy it to Netlify `VITE_*` variables or commit it to this repository.
 
@@ -69,12 +72,21 @@ The function refuses to grant the first role if an administrator already exists.
 - `/forgot-password` and `/reset-password`: password recovery.
 - `/profile`: edit the profile name and avatar URL.
 - `/workspace`: synced favorites, recent tools, and calculation history.
+- `/workspace`: also submit formulas/articles, report issues, send feedback,
+  check review status, and read admin notifications.
 - `/auth/callback`: OAuth and email-confirmation callback.
 
 Guests retain access to public tools and references. Favorites, synced
 calculation history, profile/workspace access, and feedback submission require
 sign-in. RLS policies restrict personal records to their owner. Role records
 remain protected from self-assignment.
+
+Community submissions are private and start in `pending`. Admin approval copies
+formula and knowledge article submissions into `engineering_content` with
+`published` status; the public reference pages only query published rows. Admin
+reviews of issues/feedback remain private. Admin review decisions create an
+in-app notification visible in the user's workspace. Images are optional direct
+HTTP(S) image links, limited to two per content submission.
 
 ## Security and stored data
 
