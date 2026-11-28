@@ -39,7 +39,7 @@ import {
   X,
 } from 'lucide-react';
 
-function PublicApp({ user }: { user: User | null }) {
+function PublicApp({ user, isAdmin }: { user: User | null; isAdmin: boolean }) {
   const [page, setPage] = useState(() => new URLSearchParams(location.search).get('tool') || 'Dashboard');
   const [query, setQuery] = useState('');
   const [dark, setDark] = useState(false);
@@ -93,6 +93,7 @@ function PublicApp({ user }: { user: User | null }) {
 
   const open = (name: string) => {
     if (name === 'Admin Console') {
+      if (!user || !isAdmin) return;
       window.location.assign('/admin');
       return;
     }
@@ -198,7 +199,7 @@ function PublicApp({ user }: { user: User | null }) {
             ['Materials', Layers3],
             ['Knowledge Base', BookOpen],
             ['Report an Issue', CircleHelp],
-            ['Admin Console', ShieldCheck],
+            ...(isAdmin ? [['Admin Console', ShieldCheck]] : []),
           ].map(([n, Icon]: any) => (
             <button
               key={n}
@@ -308,7 +309,7 @@ function PublicApp({ user }: { user: User | null }) {
             <button className="icon-btn" title="Help">
               <CircleHelp size={18} />
             </button>
-            <UserMenu user={user} onOpenAuth={() => setAuthGate(true)} />
+            <UserMenu user={user} isAdmin={isAdmin} onOpenAuth={() => setAuthGate(true)} />
           </div>
         </header>
 
@@ -376,12 +377,22 @@ export default function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(Boolean(supabase));
+  const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
     if (!supabase) { setChecking(false); return; }
     supabase.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setChecking(false); });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
     return () => subscription.unsubscribe();
   }, []);
+  useEffect(() => {
+    let live = true;
+    setIsAdmin(false);
+    if (!user || !supabase) return () => { live = false; };
+    supabase.from('user_roles').select('role').eq('user_id', user.id).maybeSingle().then(({ data }) => {
+      if (live) setIsAdmin(data?.role === 'admin');
+    });
+    return () => { live = false; };
+  }, [user]);
   if (path === '/admin') return <AdminDashboard />;
   if (path === '/login') return <AuthPage mode="login" />;
   if (path === '/register' || path === '/signup') return <AuthPage mode="register" />;
@@ -394,5 +405,5 @@ export default function App() {
     if (checking) return <div className="auth-callback"><div className="auth-callback-card">Checking your account…</div></div>;
     return <SignedInRoute user={user}>{path === '/profile' ? <ProfilePage user={user} /> : <WorkspacePage user={user} />}</SignedInRoute>;
   }
-  return <PublicApp user={user} />;
+  return <PublicApp user={user} isAdmin={isAdmin} />;
 }
