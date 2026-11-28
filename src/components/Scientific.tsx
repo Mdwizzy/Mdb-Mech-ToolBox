@@ -407,6 +407,7 @@ export default function Scientific({ toast, userId, onRequireAuth }: ScientificP
         const item = `${expr} = ${res}`;
         const next = [item, ...hist.filter((x) => x !== item)].slice(0, 20);
         setHist(next);
+        sessionStorage.setItem('mech-calc-history', JSON.stringify(next));
         if (userId && supabase) {
           void supabase.from('saved_calculations').insert({ user_id: userId, tool_name: 'Scientific Calculator', expression: expr, result: res });
         } else {

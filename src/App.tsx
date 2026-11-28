@@ -64,16 +64,26 @@ function PublicApp({ user, isAdmin }: { user: User | null; isAdmin: boolean }) {
 
   useEffect(() => {
     if (!user || !supabase) {
-      setFavs([]);
+      try { setFavs(JSON.parse(localStorage.getItem('toolbox-favorites') || '[]')); } catch { setFavs([]); }
       setRecent(JSON.parse(sessionStorage.getItem('toolbox-recent') || '[]'));
       return;
     }
     let live = true;
     supabase.from('user_favorites').select('tool_name').eq('user_id', user.id).order('created_at', { ascending: false }).then(({ data }) => {
-      if (live && data) setFavs(data.map((row) => row.tool_name));
+      if (live && data) {
+        const names = data.map((row) => row.tool_name);
+        setFavs(names);
+        localStorage.setItem('toolbox-favorites', JSON.stringify(names));
+      } else if (live) {
+        try { setFavs(JSON.parse(localStorage.getItem('toolbox-favorites') || '[]')); } catch { setFavs([]); }
+      }
     });
     supabase.from('recent_tools').select('tool_name').eq('user_id', user.id).order('used_at', { ascending: false }).limit(4).then(({ data }) => {
-      if (live && data) setRecent(data.map((row) => row.tool_name));
+      if (live && data) {
+        const names = data.map((row) => row.tool_name);
+        setRecent(names);
+        sessionStorage.setItem('toolbox-recent', JSON.stringify(names));
+      } else if (live) setRecent(JSON.parse(sessionStorage.getItem('toolbox-recent') || '[]'));
     });
     return () => { live = false; };
   }, [user]);
@@ -104,6 +114,7 @@ function PublicApp({ user, isAdmin }: { user: User | null; isAdmin: boolean }) {
     const list = [name, ...recent.filter((x) => x !== name)].slice(0, 4);
     setRecent(list);
     if (!user) sessionStorage.setItem('toolbox-recent', JSON.stringify(list));
+    else sessionStorage.setItem('toolbox-recent', JSON.stringify(list));
     const kind = name.toLowerCase().includes('calculator') || name === 'Calculators' ? 'calculator' : name.includes('Converter') || name.includes('Conversions') ? 'conversion' : knowledgeTopicNames.includes(name) || name.includes('Knowledge') ? 'knowledge' : null;
     if (kind) void recordUsage(kind, name);
     if (user && supabase) void supabase.from('recent_tools').upsert({ user_id: user.id, tool_name: name, used_at: new Date().toISOString() });
@@ -113,6 +124,7 @@ function PublicApp({ user, isAdmin }: { user: User | null; isAdmin: boolean }) {
     if (!user) { setAuthGate(true); return; }
     const next = favs.includes(name) ? favs.filter((x) => x !== name) : [name, ...favs];
     setFavs(next);
+    localStorage.setItem('toolbox-favorites', JSON.stringify(next));
     if (supabase) {
       if (favs.includes(name)) void supabase.from('user_favorites').delete().eq('user_id', user.id).eq('tool_name', name);
       else void supabase.from('user_favorites').upsert({ user_id: user.id, tool_name: name });
@@ -350,7 +362,7 @@ function PublicApp({ user, isAdmin }: { user: User | null; isAdmin: boolean }) {
         ) : knowledgeTopicNames.includes(page) ? (
           <KnowledgeBase initialTopic={page} />
         ) : (
-          <CalcCenter page={page} toast={setNotice} />
+          <CalcCenter page={page} toast={setNotice} userId={user?.id} />
         )}
 
         <footer>
