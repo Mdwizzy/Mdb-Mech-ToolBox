@@ -105,7 +105,7 @@ export function WorkspacePage({user}:{user:User|null}){
   return (
     <div className="content page-content demure-workspace-wrap">
       {/* Demure Hero Banner */}
-      <div className="demure-workspace-hero">
+      <div className="demure-workspace-hero"><MdbLogo className="workspace-logo"/>
         <div className="hero-identity-left">
           <div className="hero-avatar-gem">
             {(display || 'ME').slice(0, 2).toUpperCase()}
@@ -114,7 +114,7 @@ export function WorkspacePage({user}:{user:User|null}){
           <div className="hero-meta-copy">
             <div className="hero-eyebrow-chip">
               <ShieldCheck size={13} />
-              <span>VERIFIED ENGINEER · PERSONAL WORKSPACE</span>
+              <span>YOUR PERSONAL WORKSPACE</span>
             </div>
             <h1>Welcome back, {display}.</h1>
             <p>Your pinned engineering tools and verified calculation records are synced to your account.</p>
