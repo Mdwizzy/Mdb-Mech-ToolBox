@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, History, Info, RotateCcw, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { clearWorkspaceCalculations, mergeWorkspaceCalculations, readWorkspaceCalculations, writeWorkspaceCalculation } from '../lib/workspaceStorage';
 
 interface ScientificProps {
   toast: (msg: string) => void;
@@ -260,20 +261,28 @@ export default function Scientific({ toast, userId, onRequireAuth }: ScientificP
   const [is2nd, setIs2nd] = useState(false);
   const [memory, setMemory] = useState<number>(0);
   const [lastAnsNum, setLastAnsNum] = useState<number>(0);
-  const [hist, setHist] = useState<string[]>(() =>
-    JSON.parse(sessionStorage.getItem('mech-calc-history') || '[]')
-  );
+  const [hist, setHist] = useState<string[]>(() => {
+    if (userId) return readWorkspaceCalculations(userId).filter((row) => row.tool_name === 'Scientific Calculator').map((row) => `${row.expression} = ${row.result}`);
+    try { return JSON.parse(sessionStorage.getItem('mech-calc-history') || '[]'); } catch { return []; }
+  });
 
   useEffect(() => {
     if (!userId || !supabase) {
-      setHist(JSON.parse(sessionStorage.getItem('mech-calc-history') || '[]'));
+      try { setHist(JSON.parse(sessionStorage.getItem('mech-calc-history') || '[]')); } catch { setHist([]); }
       return;
     }
     let live = true;
-    supabase.from('saved_calculations').select('expression,result').eq('user_id', userId).eq('tool_name', 'Scientific Calculator').order('created_at', { ascending: false }).limit(20).then(({ data }) => {
-      if (!live || !data) return;
-      const rows = data.map((row) => `${row.expression} = ${row.result}`);
-      setHist(rows);
+    const client = supabase;
+    const local = readWorkspaceCalculations(userId).filter((row) => row.tool_name === 'Scientific Calculator');
+    setHist(local.map((row) => `${row.expression} = ${row.result}`));
+    client.from('saved_calculations').select('id,tool_name,expression,result,created_at').eq('user_id', userId).eq('tool_name', 'Scientific Calculator').order('created_at', { ascending: false }).limit(50).then(({ data, error }) => {
+      if (!live) return;
+      if (error) { setHist(local.map((row) => `${row.expression} = ${row.result}`)); return; }
+      const merged = mergeWorkspaceCalculations(data || [], local).filter((row) => row.tool_name === 'Scientific Calculator');
+      setHist(merged.map((row) => `${row.expression} = ${row.result}`));
+      const cloudKeys = new Set((data || []).map((row) => `${row.tool_name}\u0000${row.expression}\u0000${row.result}`));
+      const missing = local.filter((row) => !cloudKeys.has(`${row.tool_name}\u0000${row.expression}\u0000${row.result}`));
+      if (missing.length) void client.from('saved_calculations').insert(missing.map(({ tool_name, expression, result }) => ({ user_id: userId, tool_name, expression, result })));
     });
     return () => { live = false; };
   }, [userId]);
@@ -407,9 +416,11 @@ export default function Scientific({ toast, userId, onRequireAuth }: ScientificP
         const item = `${expr} = ${res}`;
         const next = [item, ...hist.filter((x) => x !== item)].slice(0, 20);
         setHist(next);
-        sessionStorage.setItem('mech-calc-history', JSON.stringify(next));
         if (userId && supabase) {
-          void supabase.from('saved_calculations').insert({ user_id: userId, tool_name: 'Scientific Calculator', expression: expr, result: res });
+          writeWorkspaceCalculation(userId, { tool_name: 'Scientific Calculator', expression: expr, result: res });
+          void supabase.from('saved_calculations').insert({ user_id: userId, tool_name: 'Scientific Calculator', expression: expr, result: res }).then(({ error }) => {
+            if (error) toast('Calculation saved on this device; cloud sync needs the user data migration.');
+          });
         } else {
           sessionStorage.setItem('mech-calc-history', JSON.stringify(next));
         }
@@ -850,6 +861,7 @@ export default function Scientific({ toast, userId, onRequireAuth }: ScientificP
                   onClick={() => {
                     setHist([]);
                     sessionStorage.removeItem('mech-calc-history');
+                    if (userId) clearWorkspaceCalculations(userId, 'Scientific Calculator');
                     if (userId && supabase) void supabase.from('saved_calculations').delete().eq('user_id', userId).eq('tool_name', 'Scientific Calculator');
                     toast('History cleared');
                   }}

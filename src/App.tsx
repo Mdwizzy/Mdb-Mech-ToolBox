@@ -11,6 +11,7 @@ import Materials from './components/Materials';
 import AdminDashboard from './admin/AdminDashboard';
 import FeedbackForm from './components/FeedbackForm';
 import { recordUsage, supabase } from './lib/supabase';
+import { readWorkspaceList, writeWorkspaceList } from './lib/workspaceStorage';
 import { AuthCallback, AuthGateModal, AuthPage, PolicyPage, ProfilePage, SignedInRoute, UserMenu, WorkspacePage } from './components/AuthPages';
 import CommunityWorkspace from './components/CommunityWorkspace';
 import MdbLogo from './components/MdbLogo';
@@ -64,26 +65,40 @@ function PublicApp({ user, isAdmin }: { user: User | null; isAdmin: boolean }) {
 
   useEffect(() => {
     if (!user || !supabase) {
-      try { setFavs(JSON.parse(localStorage.getItem('toolbox-favorites') || '[]')); } catch { setFavs([]); }
-      setRecent(JSON.parse(sessionStorage.getItem('toolbox-recent') || '[]'));
+      setFavs([]);
+      try { setRecent(JSON.parse(sessionStorage.getItem('toolbox-recent') || '[]')); } catch { setRecent([]); }
       return;
     }
     let live = true;
-    supabase.from('user_favorites').select('tool_name').eq('user_id', user.id).order('created_at', { ascending: false }).then(({ data }) => {
-      if (live && data) {
-        const names = data.map((row) => row.tool_name);
-        setFavs(names);
-        localStorage.setItem('toolbox-favorites', JSON.stringify(names));
-      } else if (live) {
-        try { setFavs(JSON.parse(localStorage.getItem('toolbox-favorites') || '[]')); } catch { setFavs([]); }
+    const client = supabase;
+    const localFavorites = readWorkspaceList(user.id, 'favorites');
+    const localRecent = readWorkspaceList(user.id, 'recent');
+    setFavs(localFavorites);
+    setRecent(localRecent);
+    client.from('user_favorites').select('tool_name').eq('user_id', user.id).order('created_at', { ascending: false }).then(async ({ data, error }) => {
+      if (!live) return;
+      if (error) { setNotice('Favorites are saved on this device. Apply the user data migration to sync them to your account.'); return; }
+      const cloud = (data || []).map((row) => row.tool_name);
+      const names = [...new Set([...localFavorites, ...cloud])];
+      setFavs(names);
+      writeWorkspaceList(user.id, 'favorites', names);
+      const missing = localFavorites.filter((name) => !cloud.includes(name));
+      if (missing.length) {
+        const { error: saveError } = await client.from('user_favorites').upsert(missing.map((tool_name) => ({ user_id: user.id, tool_name })));
+        if (live && saveError) setNotice('Favorites remain saved on this device; cloud sync needs the Supabase user data migration.');
       }
     });
-    supabase.from('recent_tools').select('tool_name').eq('user_id', user.id).order('used_at', { ascending: false }).limit(4).then(({ data }) => {
-      if (live && data) {
-        const names = data.map((row) => row.tool_name);
-        setRecent(names);
-        sessionStorage.setItem('toolbox-recent', JSON.stringify(names));
-      } else if (live) setRecent(JSON.parse(sessionStorage.getItem('toolbox-recent') || '[]'));
+    client.from('recent_tools').select('tool_name').eq('user_id', user.id).order('used_at', { ascending: false }).limit(8).then(async ({ data, error }) => {
+      if (!live) return;
+      if (error) { setNotice('Recent tools are saved on this device. Apply the user data migration to sync them to your account.'); return; }
+      const cloud = (data || []).map((row) => row.tool_name);
+      const names = [...new Set([...localRecent, ...cloud])].slice(0, 8);
+      setRecent(names);
+      writeWorkspaceList(user.id, 'recent', names);
+      if (localRecent.length) {
+        const { error: saveError } = await client.from('recent_tools').upsert(localRecent.map((tool_name) => ({ user_id: user.id, tool_name, used_at: new Date().toISOString() })));
+        if (live && saveError) setNotice('Recent tools remain on this device; cloud sync needs the Supabase user data migration.');
+      }
     });
     return () => { live = false; };
   }, [user]);
@@ -114,20 +129,26 @@ function PublicApp({ user, isAdmin }: { user: User | null; isAdmin: boolean }) {
     const list = [name, ...recent.filter((x) => x !== name)].slice(0, 4);
     setRecent(list);
     if (!user) sessionStorage.setItem('toolbox-recent', JSON.stringify(list));
-    else sessionStorage.setItem('toolbox-recent', JSON.stringify(list));
+    else writeWorkspaceList(user.id, 'recent', list);
     const kind = name.toLowerCase().includes('calculator') || name === 'Calculators' ? 'calculator' : name.includes('Converter') || name.includes('Conversions') ? 'conversion' : knowledgeTopicNames.includes(name) || name.includes('Knowledge') ? 'knowledge' : null;
     if (kind) void recordUsage(kind, name);
-    if (user && supabase) void supabase.from('recent_tools').upsert({ user_id: user.id, tool_name: name, used_at: new Date().toISOString() });
+    if (user && supabase) void supabase.from('recent_tools').upsert({ user_id: user.id, tool_name: name, used_at: new Date().toISOString() }).then(({ error }) => {
+      if (error) setNotice('This tool was saved on this device, but cloud sync failed. Apply the Supabase user data migration.');
+    });
   };
 
   const toggleFav = (name: string) => {
     if (!user) { setAuthGate(true); return; }
     const next = favs.includes(name) ? favs.filter((x) => x !== name) : [name, ...favs];
     setFavs(next);
-    localStorage.setItem('toolbox-favorites', JSON.stringify(next));
+    writeWorkspaceList(user.id, 'favorites', next);
     if (supabase) {
-      if (favs.includes(name)) void supabase.from('user_favorites').delete().eq('user_id', user.id).eq('tool_name', name);
-      else void supabase.from('user_favorites').upsert({ user_id: user.id, tool_name: name });
+      const request = favs.includes(name)
+        ? supabase.from('user_favorites').delete().eq('user_id', user.id).eq('tool_name', name)
+        : supabase.from('user_favorites').upsert({ user_id: user.id, tool_name: name });
+      void request.then(({ error }) => {
+        if (error) setNotice('Favorite saved on this device, but not synced to Supabase. Apply the user data migration.');
+      });
     }
   };
 

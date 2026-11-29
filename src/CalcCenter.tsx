@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Activity, Calculator, Copy, Info, Search } from 'lucide-react';
 import { calculations, getCalcIndexFromPage } from './data/calculations';
 import { recordUsage, supabase } from './lib/supabase';
+import { writeWorkspaceCalculation } from './lib/workspaceStorage';
 
 const logicIds = ['pump_hydraulic_power','pressure_from_force','pipe_flow_rate','darcy_weisbach','reynolds_number','shaft_power','thermal_expansion','heat_duty','lmtd','bearing_life'];
 
@@ -89,13 +90,19 @@ export default function CalcCenter({ page, toast, userId }: any) {
     const expression = `${calc.name} · ${calc.fields.map((field:any, index:number) => `${field.name}: ${rawInputs[index]} ${field.unit}`).join(', ')}`;
     const resultText = `${n.toLocaleString('en-US', { maximumSignificantDigits: 7 })} ${calc.unit}`.trim();
     const historyItem = `${expression} = ${resultText}`;
-    try {
-      const existing = JSON.parse(sessionStorage.getItem('mech-calc-history') || '[]') as string[];
-      sessionStorage.setItem('mech-calc-history', JSON.stringify([historyItem, ...existing.filter((entry) => entry !== historyItem)].slice(0, 20)));
-    } catch {
-      sessionStorage.setItem('mech-calc-history', JSON.stringify([historyItem]));
+    if (userId && supabase) {
+      writeWorkspaceCalculation(userId, { tool_name: calc.name, expression, result: resultText });
+      void supabase.from('saved_calculations').insert({ user_id: userId, tool_name: calc.name, expression, result: resultText }).then(({ error }) => {
+        if (error) toast('Calculation saved on this device; cloud sync needs the user data migration.');
+      });
+    } else {
+      try {
+        const existing = JSON.parse(sessionStorage.getItem('mech-calc-history') || '[]') as string[];
+        sessionStorage.setItem('mech-calc-history', JSON.stringify([historyItem, ...existing.filter((entry) => entry !== historyItem)].slice(0, 20)));
+      } catch {
+        sessionStorage.setItem('mech-calc-history', JSON.stringify([historyItem]));
+      }
     }
-    if (userId && supabase) void supabase.from('saved_calculations').insert({ user_id: userId, tool_name: calc.name, expression, result: resultText });
     void recordUsage('calculator',calc.slug||calc.name);
   };
 
