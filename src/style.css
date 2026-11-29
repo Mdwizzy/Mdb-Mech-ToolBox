@@ -1788,46 +1788,105 @@ select {
 }
 
 
-/* ==== Responsive Workspace Layout ==== */
+/* Workspace layout: one full-width page grid, with panels inside it. */
 .demure-workspace-wrap {
+  display: block;
+  width: min(1480px, 100%);
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 30px clamp(20px, 3vw, 44px) 48px;
+}
+.demure-workspace-hero {
   display: grid;
-  gap: 1.5rem;
-  /* Desktop: two columns, collapse to one on narrower screens */
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  padding: 1rem;
+  grid-template-columns: minmax(120px, 150px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: 26px clamp(20px, 2.8vw, 38px);
+  margin-bottom: 22px;
+  min-width: 0;
 }
-/* Ensure each panel looks like a card */
-.demure-workspace-wrap .demure-panel {
-  background: var(--card-bg, #fff);
-  border-radius: 0.75rem;
-  padding: 1.2rem;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+.demure-workspace-hero .workspace-logo {
+  display: block;
+  width: 140px;
+  max-width: 100%;
+  height: auto;
 }
-/* Dark mode adjustments */
-.app.dark .demure-workspace-wrap .demure-panel {
-  background: var(--card-bg-dark, #1e1e1e);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+.hero-identity-left { min-width: 0; }
+.hero-meta-copy { min-width: 0; }
+.hero-meta-copy h1 {
+  font-size: clamp(22px, 2.2vw, 32px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
-/* Hero section full‑width on desktop */
-.demure-workspace-hero { grid-column: 1 / -1; }
-/* Responsive adjustments for smaller screens */
-@media (max-width: 860px) {
-  .demure-workspace-wrap { grid-template-columns: 1fr; padding: 0.5rem; }
-  .demure-workspace-hero { padding: 1rem; }
+.hero-meta-copy p { max-width: 66ch; line-height: 1.6; }
+.hero-stats-row { display: grid; grid-template-columns: repeat(3, minmax(92px, 1fr)); gap: 10px; }
+.hero-stat-card { min-width: 0; min-height: 68px; justify-content: center; }
+.demure-grid {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
+  margin-bottom: 0;
+}
+.demure-grid > .demure-panel { min-width: 0; height: 100%; }
+.demure-grid > .workspace-history { grid-column: 1 / -1; }
+.demure-panel .panel-header-demure { min-width: 0; gap: 10px; }
+.demure-panel .panel-title-group { min-width: 0; }
+.demure-panel .panel-title-group h2 { overflow-wrap: anywhere; }
+.panel-count-pill { flex: none; white-space: nowrap; }
+.demure-row { min-width: 0; }
+.ledger-scroll-wrap { max-height: 390px; }
+.demure-ledger-row { min-width: 0; }
+.ledger-info { flex: 1; }
+.ledger-meta-line { min-width: 0; flex-wrap: wrap; }
+.ledger-meta-line small { color: var(--muted); font-size: 10px; }
+.ledger-expression { overflow-wrap: anywhere; line-height: 1.5; }
+.ledger-result-pill { max-width: 38%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+
+@media (max-width: 1120px) {
+  .demure-workspace-wrap { width: min(100%, 980px); }
+  .demure-workspace-hero { grid-template-columns: 112px minmax(0, 1fr); gap: 18px; }
+  .demure-workspace-hero .workspace-logo { width: 108px; }
+  .hero-stats-row { grid-column: 1 / -1; justify-self: end; width: min(100%, 390px); }
+  .demure-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .demure-grid > .workspace-history { grid-column: 1 / -1; }
+  .demure-grid > .demure-panel:last-child { grid-column: 1 / -1; }
 }
 
-/* ==== Desktop layout refinements ==== */
-@media (min-width: 861px) {
-  .demure-workspace-hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2rem;
-    padding: 24px 28px;
-    flex-direction: row;
-  }
-  .workspace-logo {
-    width: 48px;
-    height: 48px;
-  }
+@media (max-width: 760px) {
+  .demure-workspace-wrap { width: 100%; padding: 18px 16px 34px; }
+  .demure-workspace-hero { grid-template-columns: 1fr; gap: 16px; padding: 20px; }
+  .demure-workspace-hero .workspace-logo { width: 118px; }
+  .hero-identity-left { gap: 13px; }
+  .hero-avatar-gem { width: 50px; height: 50px; border-radius: 14px; }
+  .hero-meta-copy h1 { font-size: clamp(21px, 6vw, 27px); }
+  .hero-meta-copy p { font-size: 12px; }
+  .hero-stats-row { grid-column: auto; justify-self: stretch; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hero-stat-card { min-width: 0; padding: 8px 6px; }
+  .hero-stat-card strong { font-size: 15px; }
+  .hero-stat-card span { font-size: 8px; text-align: center; }
+  .demure-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .demure-grid > .workspace-history,
+  .demure-grid > .demure-panel:last-child { grid-column: auto; }
+  .demure-panel { padding: 16px; }
+  .ledger-scroll-wrap { max-height: 360px; }
+}
+
+@media (max-width: 420px) {
+  .demure-workspace-wrap { padding-inline: 12px; }
+  .demure-workspace-hero { padding: 16px; }
+  .hero-identity-left { align-items: flex-start; }
+  .hero-avatar-gem { width: 42px; height: 42px; font-size: 16px; }
+  .hero-eyebrow-chip { font-size: 8px; letter-spacing: .4px; }
+  .hero-stats-row { gap: 6px; }
+  .demure-panel { padding: 13px; }
+  .panel-title-group { gap: 7px; }
+  .panel-title-group h2 { font-size: 13px; }
+  .panel-count-pill { font-size: 9px; padding: 3px 6px; }
+  .demure-ledger-row { align-items: flex-start; gap: 8px; padding: 9px; }
+  .ledger-tool-badge { max-width: 100%; overflow-wrap: anywhere; }
+  .ledger-result-pill { font-size: 11px; padding: 5px 7px; }
+  .account-actions-row { flex-direction: column; }
+  .account-actions-row a { justify-content: center; width: 100%; }
 }
