@@ -25,6 +25,17 @@ Apply `202611280001_community_submissions.sql` after those two to enable user
 formula/article submissions, private issue/feedback reports, review statuses,
 and in-app notifications.
 
+### Deploy from the Supabase Dashboard without the CLI
+
+The `admin-api`, `verify-calculator`, and `record-usage` files are self-contained
+so they can be pasted into the Dashboard's **Deploy a new function → Via Editor**
+flow. Create each function using its matching name, replace the editor template
+with the complete contents of `supabase/functions/<function-name>/index.ts`,
+and deploy it. Do not paste the old `_shared/auth.ts` import: the function files
+now include their own authentication helper. The Dashboard editor deploys the
+function source you give it; it does not automatically include files from the
+local repository.
+
 Supabase Edge Functions use the platform's server-side `SUPABASE_SERVICE_ROLE_KEY` secret. Do not copy it to Netlify `VITE_*` variables or commit it to this repository.
 
 ## 3. Configure email/password and Google sign-in

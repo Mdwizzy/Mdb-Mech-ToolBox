@@ -1,4 +1,26 @@
-import { corsHeaders, requireUser } from '../_shared/auth.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// Kept self-contained so this file can be deployed from the Supabase Dashboard
+// editor without needing the repository's _shared directory.
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+async function requireUser(req: Request) {
+  const url = Deno.env.get('SUPABASE_URL');
+  const anon = Deno.env.get('SUPABASE_ANON_KEY');
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !anon || !service) throw new Error('Supabase function environment is not configured.');
+  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) throw new Error('Sign in is required.');
+  const userClient = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const adminClient = createClient(url, service, { auth: { persistSession: false } });
+  const { data: { user }, error } = await userClient.auth.getUser(token);
+  if (error || !user) throw new Error('The session is invalid or expired.');
+  return { user, adminClient };
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
