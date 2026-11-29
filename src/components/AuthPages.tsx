@@ -87,6 +87,20 @@ export function UserMenu({user,isAdmin,onOpenAuth}:{user:User|null;isAdmin:boole
 
 export function ProfilePage({user}:{user:User|null}){const [name,setName]=useState('');const [avatar,setAvatar]=useState('');const [created,setCreated]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);useEffect(()=>{if(!user||!supabase)return;setCreated(user.created_at);supabase.from('profiles').select('display_name,avatar_url').eq('id',user.id).maybeSingle().then(({data})=>{setName(data?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||'');setAvatar(data?.avatar_url||user.user_metadata?.avatar_url||user.user_metadata?.picture||'')})},[user]);const save=async(e:FormEvent)=>{e.preventDefault();if(!user||!supabase)return;setBusy(true);const {error}=await supabase.from('profiles').update({display_name:name.trim(),avatar_url:avatar.trim()}).eq('id',user.id);setMessage(error?.message||'Profile updated.');setBusy(false)};return <div className="content page-content"><div className="page-heading"><div className="eyebrow">PERSONAL ACCOUNT</div><h1>Your profile</h1><p>Manage the name and avatar shown in your MechToolbox workspace.</p></div><form className="panel profile-edit-card" onSubmit={save}><div className="profile-preview">{avatar?<img src={avatar} alt="Profile"/>:<span>{(name||user?.email||'ME').slice(0,2).toUpperCase()}</span>}</div><label>Full name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)}/></label><label>Email address<input value={user?.email||''} readOnly/></label><label>Avatar image URL<input type="url" value={avatar} onChange={e=>setAvatar(e.target.value)} placeholder="https://…"/></label><label>Account created<input value={created?new Date(created).toLocaleDateString():''} readOnly/></label><button className="primary-btn" disabled={busy}>{busy?'Saving…':'Save profile'}</button>{message&&<p className="feedback-message">{message}</p>}</form></div>}
 
+export function WorkspaceNav({user,isAdmin}:{user:User|null;isAdmin:boolean}){
+  const name=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email?.split('@')[0]||'Engineer';
+  return <header className="workspace-topbar"><div className="workspace-topbar-inner">
+    <a className="workspace-topbar-brand" href="/" aria-label="MechToolbox home"><MdbLogo className="workspace-nav-logo"/></a>
+    <nav className="workspace-topbar-nav" aria-label="Workspace navigation">
+      <a href="/" className="workspace-nav-link"><Wrench size={16}/> Toolbox</a>
+      <a href="/workspace" className="workspace-nav-link active" aria-current="page"><Bookmark size={16}/> My Workspace</a>
+      <a href="/profile" className="workspace-nav-link"><UserRound size={16}/> Profile</a>
+      {isAdmin&&<a href="/admin" className="workspace-nav-link"><ShieldCheck size={16}/> Admin Console</a>}
+    </nav>
+    <div className="workspace-topbar-account"><span className="workspace-topbar-avatar">{name.slice(0,2).toUpperCase()}</span><span className="workspace-topbar-user"><b>{name}</b><small>{user?.email}</small></span><button type="button" onClick={async()=>{await supabase?.auth.signOut();location.assign('/')}}><LogOut size={15}/><span>Sign out</span></button></div>
+  </div></header>
+}
+
 export function WorkspacePage({user}:{user:User|null}){
   const [favorites,setFavorites]=useState<string[]>([]);const [recent,setRecent]=useState<string[]>([]);const [history,setHistory]=useState<any[]>([]);const [errors,setErrors]=useState<string[]>([]);const [loading,setLoading]=useState(true);
   useEffect(()=>{if(!user||!supabase){setLoading(false);return}let live=true;const client=supabase;setLoading(true);setErrors([]);
@@ -105,7 +119,7 @@ export function WorkspacePage({user}:{user:User|null}){
   return (
     <div className="content page-content demure-workspace-wrap">
       {/* Demure Hero Banner */}
-      <div className="demure-workspace-hero"><MdbLogo className="workspace-logo"/>
+      <div className="demure-workspace-hero">
         <div className="hero-identity-left">
           <div className="hero-avatar-gem">
             {(display || 'ME').slice(0, 2).toUpperCase()}

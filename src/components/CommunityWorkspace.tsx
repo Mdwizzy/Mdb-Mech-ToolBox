@@ -234,7 +234,7 @@ export default function CommunityWorkspace({ user }: { user: User | null }) {
   };
 
   return (
-    <section className="panel community-workspace demure-community-shell">
+    <section className="community-workspace community-workspace-page">
       <div className="community-heading">
         <div>
           <div className="eyebrow">COMMUNITY & SUPPORT</div>
@@ -260,7 +260,7 @@ export default function CommunityWorkspace({ user }: { user: User | null }) {
       )}
 
       <div className="community-grid">
-        <form className="community-form demure-form" onSubmit={submit}>
+        <form className="community-form demure-form community-contribution-card" onSubmit={submit}>
           <div className="form-head-title">
             <Send size={16} />
             <h3>New Contribution</h3>
