@@ -437,7 +437,7 @@ export default function App() {
   if (path === '/privacy') return <PolicyPage type="privacy" />;
   if (path === '/profile' || path === '/workspace') {
     if (checking) return <div className="auth-callback"><div className="auth-callback-card">Checking your account…</div></div>;
-    return <SignedInRoute user={user}>{path === '/profile' ? <ProfilePage user={user} /> : <div className="workspace-app-shell"><WorkspaceNav user={user} isAdmin={isAdmin}/><main className="workspace-main-content"><WorkspacePage user={user} /><div className="content workspace-community-wrap"><CommunityWorkspace user={user} /></div></main></div>}</SignedInRoute>;
+    return <SignedInRoute user={user}><div className="workspace-app-shell"><WorkspaceNav user={user} isAdmin={isAdmin} currentPath={path}/><main className="workspace-main-content">{path === '/profile' ? <ProfilePage user={user} /> : <><WorkspacePage user={user} /><div className="content workspace-community-wrap"><CommunityWorkspace user={user} /></div></>}</main></div></SignedInRoute>;
   }
   return <PublicApp user={user} isAdmin={isAdmin} />;
 }

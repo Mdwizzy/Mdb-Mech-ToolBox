@@ -1,5 +1,5 @@
-import { FormEvent, useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Bookmark, Calculator, CheckCircle2, ChevronRight, Clock3, Gauge, KeyRound, LogOut, Mail, ShieldCheck, UserRound, Wrench, X } from 'lucide-react';
+import { FormEvent, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Bookmark, Calculator, CheckCircle2, ChevronRight, Clock3, Gauge, Image as ImageIcon, KeyRound, LogOut, Mail, ShieldCheck, UserRound, Wrench, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import MdbLogo from './MdbLogo';
@@ -85,19 +85,40 @@ export function AuthGateModal({onClose,onAuth,returnTo='/'}:{onClose:()=>void;on
 
 export function UserMenu({user,isAdmin,onOpenAuth}:{user:User|null;isAdmin:boolean;onOpenAuth:()=>void}){const [open,setOpen]=useState(false);const [profile,setProfile]=useState<any>(null);useEffect(()=>{let live=true;if(user&&supabase)supabase.from('profiles').select('display_name,avatar_url').eq('id',user.id).maybeSingle().then(({data})=>{if(live)setProfile(data)});return()=>{live=false}},[user]);if(!user)return <button className="signin-nav-button" onClick={onOpenAuth}>Sign in</button>;const name=profile?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Engineer';const avatar=profile?.avatar_url||user.user_metadata?.avatar_url||user.user_metadata?.picture;return <div className="user-menu-wrap"><button className="user-menu-trigger" onClick={()=>setOpen(!open)} aria-expanded={open}>{avatar?<img src={avatar} alt=""/>:<span>{name.slice(0,2).toUpperCase()}</span>}<ChevronRight size={14}/></button>{open&&<div className="user-menu-pop"><div className="user-menu-identity"><b>{name}</b><small>{user.email}</small></div><a href="/profile"><UserRound/>Profile</a>{isAdmin?<a href="/admin"><ShieldCheck/>Admin Console</a>:<a href="/workspace"><Wrench/>My Workspace</a>}<button onClick={async()=>{await supabase?.auth.signOut();setOpen(false);location.assign('/')}}><LogOut/>Sign out</button></div>}</div>}
 
-export function ProfilePage({user}:{user:User|null}){const [name,setName]=useState('');const [avatar,setAvatar]=useState('');const [created,setCreated]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);useEffect(()=>{if(!user||!supabase)return;setCreated(user.created_at);supabase.from('profiles').select('display_name,avatar_url').eq('id',user.id).maybeSingle().then(({data})=>{setName(data?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||'');setAvatar(data?.avatar_url||user.user_metadata?.avatar_url||user.user_metadata?.picture||'')})},[user]);const save=async(e:FormEvent)=>{e.preventDefault();if(!user||!supabase)return;setBusy(true);const {error}=await supabase.from('profiles').update({display_name:name.trim(),avatar_url:avatar.trim()}).eq('id',user.id);setMessage(error?.message||'Profile updated.');setBusy(false)};return <div className="content page-content"><div className="page-heading"><div className="eyebrow">PERSONAL ACCOUNT</div><h1>Your profile</h1><p>Manage the name and avatar shown in your MechToolbox workspace.</p></div><form className="panel profile-edit-card" onSubmit={save}><div className="profile-preview">{avatar?<img src={avatar} alt="Profile"/>:<span>{(name||user?.email||'ME').slice(0,2).toUpperCase()}</span>}</div><label>Full name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)}/></label><label>Email address<input value={user?.email||''} readOnly/></label><label>Avatar image URL<input type="url" value={avatar} onChange={e=>setAvatar(e.target.value)} placeholder="https://…"/></label><label>Account created<input value={created?new Date(created).toLocaleDateString():''} readOnly/></label><button className="primary-btn" disabled={busy}>{busy?'Saving…':'Save profile'}</button>{message&&<p className="feedback-message">{message}</p>}</form></div>}
+function createAvatarImage(file:File):Promise<string>{
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(new Error('This image could not be opened. Choose a JPG, PNG, or WEBP image.'));
+    reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error('This image could not be opened. Choose a JPG, PNG, or WEBP image.'));image.onload=()=>{const size=Math.min(image.width,image.height);const canvas=document.createElement('canvas');canvas.width=384;canvas.height=384;const context=canvas.getContext('2d');if(!context){reject(new Error('Your browser could not prepare this image.'));return}context.drawImage(image,(image.width-size)/2,(image.height-size)/2,size,size,0,0,384,384);resolve(canvas.toDataURL('image/jpeg',.82))};image.src=String(reader.result)};
+    reader.readAsDataURL(file);
+  });
+}
 
-export function WorkspaceNav({user,isAdmin}:{user:User|null;isAdmin:boolean}){
+export function ProfilePage({user}:{user:User|null}){
+  const [name,setName]=useState('');const [avatar,setAvatar]=useState('');const [created,setCreated]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);const [imageError,setImageError]=useState('');const fileInput=useRef<HTMLInputElement>(null);
+  useEffect(()=>{if(!user||!supabase)return;let live=true;setCreated(user.created_at);supabase.from('profiles').select('display_name,avatar_url').eq('id',user.id).maybeSingle().then(({data})=>{if(!live)return;setName(data?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||'');setAvatar(data?.avatar_url||user.user_metadata?.avatar_url||user.user_metadata?.picture||'')});return()=>{live=false}},[user]);
+  const chooseAvatar=async(file?:File)=>{if(!file)return;setImageError('');setMessage('');if(!file.type.startsWith('image/')){setImageError('Choose an image file.');return}if(file.size>5*1024*1024){setImageError('Choose an image smaller than 5 MB.');return}try{setAvatar(await createAvatarImage(file))}catch(error){setImageError(error instanceof Error?error.message:'The image could not be processed.')}};
+  const save=async(e:FormEvent)=>{e.preventDefault();if(!user||!supabase)return;setBusy(true);setMessage('');const{error}=await supabase.from('profiles').update({display_name:name.trim(),avatar_url:avatar}).eq('id',user.id);if(error)setMessage(`Could not save profile: ${error.message}`);else{setMessage('Profile updated.');window.dispatchEvent(new CustomEvent('mechtoolbox-profile-updated',{detail:{avatar_url:avatar}}))}setBusy(false)};
+  return <div className="content page-content profile-page-content"><div className="page-heading"><div className="eyebrow">PERSONAL ACCOUNT</div><h1>Your profile</h1><p>Manage the name and profile picture shown in your MechToolbox workspace.</p></div><form className="panel profile-edit-card" onSubmit={save}>
+    <div className="profile-avatar-editor"><div className="profile-preview">{avatar?<img src={avatar} alt="Profile preview"/>:<span>{(name||user?.email||'ME').slice(0,2).toUpperCase()}</span>}</div><div className="profile-avatar-copy"><b>Profile picture</b><small>Choose a JPG, PNG, or WEBP image up to 5 MB. Images are cropped square for your avatar.</small><div className="profile-avatar-actions"><input ref={fileInput} className="profile-file-input" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void chooseAvatar(e.target.files?.[0])}/><button type="button" className="profile-upload-button" onClick={()=>fileInput.current?.click()}><ImageIcon size={15}/>Upload from device</button>{avatar&&<button type="button" className="profile-remove-avatar" onClick={()=>{setAvatar('');setImageError('')}}>Remove picture</button>}</div>{imageError&&<p className="profile-image-error" role="alert">{imageError}</p>}</div></div>
+    <label>Full name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)} autoComplete="name"/></label><label>Email address<input value={user?.email||''} readOnly aria-readonly="true"/></label><label>Account created<input value={created?new Date(created).toLocaleDateString():''} readOnly/></label><div className="profile-save-row"><button className="primary-btn" disabled={busy}>{busy?'Saving…':'Save profile'}</button>{message&&<p className={message.startsWith('Could not')?'profile-save-error':'profile-save-success'} role="status">{message}</p>}</div>
+  </form></div>
+}
+
+export function WorkspaceNav({user,isAdmin,currentPath='/workspace'}:{user:User|null;isAdmin:boolean;currentPath?:string}){
   const name=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email?.split('@')[0]||'Engineer';
+  const [avatar,setAvatar]=useState('');
+  useEffect(()=>{if(!user||!supabase)return;let live=true;supabase.from('profiles').select('avatar_url').eq('id',user.id).maybeSingle().then(({data})=>{if(live)setAvatar(data?.avatar_url||'')});const update=(event:Event)=>{const custom=event as CustomEvent<{avatar_url?:string}>;setAvatar(custom.detail?.avatar_url||'')};window.addEventListener('mechtoolbox-profile-updated',update);return()=>{live=false;window.removeEventListener('mechtoolbox-profile-updated',update)}},[user]);
+  const navLink=(path:string)=>`workspace-nav-link${currentPath===path?' active':''}`;
   return <header className="workspace-topbar"><div className="workspace-topbar-inner">
     <a className="workspace-topbar-brand" href="/" aria-label="MechToolbox home"><MdbLogo className="workspace-nav-logo"/></a>
     <nav className="workspace-topbar-nav" aria-label="Workspace navigation">
-      <a href="/" className="workspace-nav-link"><Wrench size={16}/> Toolbox</a>
-      <a href="/workspace" className="workspace-nav-link active" aria-current="page"><Bookmark size={16}/> My Workspace</a>
-      <a href="/profile" className="workspace-nav-link"><UserRound size={16}/> Profile</a>
-      {isAdmin&&<a href="/admin" className="workspace-nav-link"><ShieldCheck size={16}/> Admin Console</a>}
+      <a href="/" className={navLink('/')}><Wrench size={16}/> Toolbox</a>
+      <a href="/workspace" className={navLink('/workspace')} aria-current={currentPath==='/workspace'?'page':undefined}><Bookmark size={16}/> My Workspace</a>
+      <a href="/profile" className={navLink('/profile')} aria-current={currentPath==='/profile'?'page':undefined}><UserRound size={16}/> Profile</a>
+      {isAdmin&&<a href="/admin" className={navLink('/admin')}><ShieldCheck size={16}/> Admin Console</a>}
     </nav>
-    <div className="workspace-topbar-account"><span className="workspace-topbar-avatar">{name.slice(0,2).toUpperCase()}</span><span className="workspace-topbar-user"><b>{name}</b><small>{user?.email}</small></span><button type="button" onClick={async()=>{await supabase?.auth.signOut();location.assign('/')}}><LogOut size={15}/><span>Sign out</span></button></div>
+    <div className="workspace-topbar-account">{avatar?<img className="workspace-topbar-avatar" src={avatar} alt=""/>:<span className="workspace-topbar-avatar">{name.slice(0,2).toUpperCase()}</span>}<span className="workspace-topbar-user"><b>{name}</b><small>{user?.email}</small></span><button type="button" onClick={async()=>{await supabase?.auth.signOut();location.assign('/')}}><LogOut size={15}/><span>Sign out</span></button></div>
   </div></header>
 }
 
@@ -264,28 +285,6 @@ export function WorkspacePage({user}:{user:User|null}){
           </div>
         </section>
 
-        {/* Account Details & Cloud Sync */}
-        <section className="panel workspace-panel demure-panel">
-          <div className="panel-header-demure">
-            <div className="panel-title-group">
-              <div className="panel-icon-badge emerald-badge">
-                <ShieldCheck size={15} />
-              </div>
-              <h2>Account & sync</h2>
-            </div>
-          </div>
-          <div className="account-card-body">
-            <p className="workspace-account-email">{user?.email}</p>
-            <div className="account-actions-row">
-              <a className="workspace-manage-link" href="/profile">
-                Manage profile <ArrowRight size={14} />
-              </a>
-              <a className="workspace-open-toolbox" href="/">
-                Open toolbox <ArrowRight size={14} />
-              </a>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   );
