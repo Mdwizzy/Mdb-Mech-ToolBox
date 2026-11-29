@@ -1815,3 +1815,19 @@ select {
   .demure-workspace-wrap { grid-template-columns: 1fr; padding: 0.5rem; }
   .demure-workspace-hero { padding: 1rem; }
 }
+
+/* ==== Desktop layout refinements ==== */
+@media (min-width: 861px) {
+  .demure-workspace-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 24px 28px;
+    flex-direction: row;
+  }
+  .workspace-logo {
+    width: 48px;
+    height: 48px;
+  }
+}
