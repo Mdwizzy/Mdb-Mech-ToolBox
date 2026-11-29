@@ -101,7 +101,180 @@ export function WorkspacePage({user}:{user:User|null}){
     });return()=>{live=false}},[user]);
   const display=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email?.split('@')[0]||'Engineer';
   const toolHref=(name:string)=>`/?tool=${encodeURIComponent(name)}`;
-  return <div className="content page-content"><div className="workspace-welcome"><div className="workspace-welcome-brand"><MdbLogo className="workspace-logo"/><div><div className="eyebrow">PERSONAL ENGINEERING WORKSPACE</div><h1>Welcome back, {display}.</h1><p>Your saved tools and calculation records are synced to your account.</p></div></div><a href="/">Open toolbox <ArrowRight size={16}/></a></div>{errors.map((message)=><div className="workspace-data-note" key={message}>{message} Changes made on another device may not appear until the Supabase user data migration is applied.</div>)}<div className="workspace-grid"><section className="panel workspace-panel"><h2><Bookmark/>Favorite tools</h2>{loading?<p className="workspace-empty">Loading your favorites…</p>:favorites.length?favorites.map((f)=><a className="workspace-row" href={toolHref(f)} key={f}><span className="workspace-row-icon"><Wrench/></span><b>{f}</b><ChevronRight/></a>):<p className="workspace-empty">Favorite tools in the toolbox and they’ll appear here.</p>}</section><section className="panel workspace-panel"><h2><Clock3/>Recently used</h2>{loading?<p className="workspace-empty">Loading your recent tools…</p>:recent.length?recent.map((f,i)=><a className="workspace-row" href={toolHref(f)} key={f}><span className="workspace-row-icon"><Calculator/></span><b>{f}</b><small>{i===0?'Most recent':'Recent'}</small></a>):<p className="workspace-empty">Tools you open will appear here.</p>}</section><section className="panel workspace-panel workspace-history"><h2><Calculator/>Calculation history</h2>{loading?<p className="workspace-empty">Loading your calculations…</p>:history.length?history.map(row=><article className="workspace-calculation" key={row.id}><div><small>{row.tool_name} · {new Date(row.created_at).toLocaleString()}</small><b>{row.expression}</b></div><strong>{row.result}</strong></article>):<p className="workspace-empty">Calculations you complete will appear here.</p>}</section><section className="panel workspace-panel"><h2><ShieldCheck/>Account</h2><p className="workspace-account-email">{user?.email}</p><a className="workspace-manage-link" href="/profile">Manage profile <ArrowRight/></a></section></div></div>
+
+  return (
+    <div className="content page-content demure-workspace-wrap">
+      {/* Demure Hero Banner */}
+      <div className="demure-workspace-hero">
+        <div className="hero-identity-left">
+          <div className="hero-avatar-gem">
+            {(display || 'ME').slice(0, 2).toUpperCase()}
+            <span className="hero-online-dot" title="Account active and synced" />
+          </div>
+          <div className="hero-meta-copy">
+            <div className="hero-eyebrow-chip">
+              <ShieldCheck size={13} />
+              <span>VERIFIED ENGINEER · PERSONAL WORKSPACE</span>
+            </div>
+            <h1>Welcome back, {display}.</h1>
+            <p>Your pinned engineering tools and verified calculation records are synced to your account.</p>
+          </div>
+        </div>
+
+        <div className="hero-stats-row">
+          <div className="hero-stat-card">
+            <strong>{favorites.length}</strong>
+            <span>FAVORITES</span>
+          </div>
+          <div className="hero-stat-card">
+            <strong>{history.length}</strong>
+            <span>CALCULATIONS</span>
+          </div>
+          <div className="hero-stat-card">
+            <strong className="status-sync-highlight">{loading ? '...' : 'SYNCED'}</strong>
+            <span>STATUS</span>
+          </div>
+        </div>
+      </div>
+
+      {errors.map((message) => (
+        <div className="workspace-data-note" key={message}>
+          {message} Changes made on another device may not appear until the Supabase user data migration is applied.
+        </div>
+      ))}
+
+      {/* Grid: Favorites & Recents */}
+      <div className="workspace-grid demure-grid">
+        {/* Favorite Tools */}
+        <section className="panel workspace-panel demure-panel">
+          <div className="panel-header-demure">
+            <div className="panel-title-group">
+              <div className="panel-icon-badge amber-badge">
+                <Bookmark size={15} />
+              </div>
+              <h2>Favorite tools</h2>
+            </div>
+            <span className="panel-count-pill">{favorites.length} pinned</span>
+          </div>
+
+          <div className="workspace-items-list">
+            {loading ? (
+              <p className="workspace-empty">Loading your favorites…</p>
+            ) : favorites.length ? (
+              favorites.map((f) => (
+                <a className="workspace-row demure-row" href={toolHref(f)} key={f}>
+                  <span className="workspace-row-icon amber-icon">
+                    <Wrench size={15} />
+                  </span>
+                  <div className="workspace-row-text">
+                    <b>{f}</b>
+                    <small>Engineering utility</small>
+                  </div>
+                  <ChevronRight size={15} className="row-arrow" />
+                </a>
+              ))
+            ) : (
+              <p className="workspace-empty">Star tools across the toolbox to pin your favorites here for one-click access.</p>
+            )}
+          </div>
+        </section>
+
+        {/* Recently Used */}
+        <section className="panel workspace-panel demure-panel">
+          <div className="panel-header-demure">
+            <div className="panel-title-group">
+              <div className="panel-icon-badge blue-badge">
+                <Clock3 size={15} />
+              </div>
+              <h2>Recently used</h2>
+            </div>
+            <span className="panel-count-pill">Recent activity</span>
+          </div>
+
+          <div className="workspace-items-list">
+            {loading ? (
+              <p className="workspace-empty">Loading your recent tools…</p>
+            ) : recent.length ? (
+              recent.map((f, i) => (
+                <a className="workspace-row demure-row" href={toolHref(f)} key={f}>
+                  <span className="workspace-row-icon blue-icon">
+                    <Calculator size={15} />
+                  </span>
+                  <div className="workspace-row-text">
+                    <b>{f}</b>
+                    <small>{i === 0 ? 'Last opened' : 'Recently used'}</small>
+                  </div>
+                  <span className="recent-order-pill">{i === 0 ? 'Active' : `#${i + 1}`}</span>
+                </a>
+              ))
+            ) : (
+              <p className="workspace-empty">Tools you open will automatically appear here.</p>
+            )}
+          </div>
+        </section>
+
+        {/* Calculation History Ledger */}
+        <section className="panel workspace-panel workspace-history demure-panel">
+          <div className="panel-header-demure">
+            <div className="panel-title-group">
+              <div className="panel-icon-badge purple-badge">
+                <Calculator size={15} />
+              </div>
+              <div>
+                <h2>Calculation ledger</h2>
+                <small className="panel-sub-desc">Saved formula outputs and engineering math runs</small>
+              </div>
+            </div>
+            <span className="panel-count-pill">{history.length} records</span>
+          </div>
+
+          <div className="ledger-scroll-wrap">
+            {loading ? (
+              <p className="workspace-empty">Loading your calculations…</p>
+            ) : history.length ? (
+              history.map((row) => (
+                <article className="workspace-calculation demure-ledger-row" key={row.id}>
+                  <div className="ledger-info">
+                    <div className="ledger-meta-line">
+                      <span className="ledger-tool-badge">{row.tool_name}</span>
+                      <small>{new Date(row.created_at).toLocaleString()}</small>
+                    </div>
+                    <b className="ledger-expression code-font">{row.expression}</b>
+                  </div>
+                  <strong className="ledger-result-pill code-font">{row.result}</strong>
+                </article>
+              ))
+            ) : (
+              <p className="workspace-empty">Calculations you complete across the toolbox will appear here.</p>
+            )}
+          </div>
+        </section>
+
+        {/* Account Details & Cloud Sync */}
+        <section className="panel workspace-panel demure-panel">
+          <div className="panel-header-demure">
+            <div className="panel-title-group">
+              <div className="panel-icon-badge emerald-badge">
+                <ShieldCheck size={15} />
+              </div>
+              <h2>Account & sync</h2>
+            </div>
+          </div>
+          <div className="account-card-body">
+            <p className="workspace-account-email">{user?.email}</p>
+            <div className="account-actions-row">
+              <a className="workspace-manage-link" href="/profile">
+                Manage profile <ArrowRight size={14} />
+              </a>
+              <a className="workspace-open-toolbox" href="/">
+                Open toolbox <ArrowRight size={14} />
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
 }
 
 export function PolicyPage({type}:{type:'terms'|'privacy'}){const privacy=type==='privacy';return <main className="policy-shell"><article className="policy-card"><a className="auth-logo" href="/"><MdbLogo className="auth-logo-svg"/></a><p className="auth-eyebrow">MECHTOOLBOX · {privacy?'PRIVACY':'TERMS'}</p><h1>{privacy?'Privacy overview':'Terms of use'}</h1><p className="policy-updated">For the MechToolbox engineering utility platform.</p>{privacy?<><h2>Information stored</h2><p>When you create an account, Supabase Auth stores your sign-in email and credential securely. Your profile name and avatar, favorites, recently used tools, calculation history, and feedback reports are stored with your account so the workspace can sync across devices.</p><h2>How it is used</h2><p>Account information is used to provide sign-in, account recovery, personal workspace features, and responses to feedback. Database access policies restrict personal records to the account that owns them and authorized administrators.</p><h2>Your choices</h2><p>You can use public calculators, conversions, formulas and references without signing in. You can update your profile or sign out at any time. For account or data deletion requests, contact the MechToolbox site administrator.</p></>:<><h2>Engineering use</h2><p>MechToolbox provides engineering calculations and reference material for educational and preliminary use. You are responsible for checking assumptions, units, applicable codes, standards, and manufacturer data before relying on a result.</p><h2>Accounts</h2><p>Keep your account credentials private and provide accurate account information. Personal workspace data is associated with your signed-in account. Do not attempt to access another user's data or interfere with the service.</p><h2>Service availability</h2><p>Tools and reference material are provided as available and may be corrected or changed. Do not use the platform as the sole basis for safety-critical, regulated, or final design decisions.</p></>}<a className="policy-back" href="/register"><ArrowLeft size={15}/> Back to account creation</a></article></main>}
